@@ -1,0 +1,1085 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Alessia — Pizzeria al Forno a Legna</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,500&family=Inter:wght@400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
+<script src="https://js.stripe.com/v3/"></script>
+<script>
+  tailwind.config = {
+    theme: {
+      extend: {
+        colors: {
+          charcoal: '#1a1512',
+          charcoal2: '#241d19',
+          charcoal3: '#2e2521',
+          ember: '#d9541f',
+          embersoft: '#e9784a',
+          gold: '#c9a227',
+          cream: '#f3ead9',
+          wine: '#5c1a1f',
+        },
+        fontFamily: {
+          display: ['"Fraunces"', 'serif'],
+          body: ['"Inter"', 'sans-serif'],
+          mono: ['"DM Mono"', 'monospace'],
+        },
+      },
+    },
+  };
+</script>
+<style>
+  :root{
+    --charcoal:#1a1512; --charcoal2:#241d19; --ember:#d9541f; --gold:#c9a227; --cream:#f3ead9; --wine:#5c1a1f;
+  }
+  html{scroll-behavior:smooth;}
+  body{background-color:var(--charcoal); font-family:'Inter',sans-serif;}
+ 
+  /* --- Brick / oven texture background --- */
+  .oven-texture{
+    background-image:
+      repeating-linear-gradient(0deg, rgba(0,0,0,0.35) 0px, rgba(0,0,0,0.35) 1px, transparent 1px, transparent 46px),
+      repeating-linear-gradient(90deg, rgba(0,0,0,0.25) 0px, rgba(0,0,0,0.25) 1px, transparent 1px, transparent 92px),
+      radial-gradient(ellipse 120% 90% at 50% 20%, rgba(217,84,31,0.16), transparent 60%),
+      linear-gradient(180deg, #221b17 0%, #1a1512 55%, #120e0c 100%);
+  }
+ 
+  /* --- Oven glow signature element --- */
+  .oven-glow{
+    position:absolute;
+    width:150vw; height:150vw;
+    max-width:1100px; max-height:1100px;
+    border-radius:50%;
+    background:radial-gradient(circle, rgba(233,120,74,0.55) 0%, rgba(217,84,31,0.28) 28%, rgba(217,84,31,0.08) 46%, transparent 65%);
+    filter:blur(2px);
+    animation:emberBreathe 7s ease-in-out infinite;
+    pointer-events:none;
+  }
+  @keyframes emberBreathe{
+    0%,100%{opacity:0.75; transform:scale(1);}
+    50%{opacity:1; transform:scale(1.05);}
+  }
+  .ember-particle{
+    position:absolute; border-radius:50%; background:var(--gold);
+    opacity:0; pointer-events:none;
+    animation:rise 6s linear infinite;
+  }
+  @keyframes rise{
+    0%{transform:translateY(0) translateX(0); opacity:0;}
+    10%{opacity:0.9;}
+    90%{opacity:0.4;}
+    100%{transform:translateY(-380px) translateX(20px); opacity:0;}
+  }
+ 
+  .text-outline{
+    -webkit-text-stroke: 1.5px rgba(243,234,217,0.5);
+    color:transparent;
+  }
+ 
+  .brand-underline{
+    background-image:linear-gradient(var(--ember), var(--ember));
+    background-position:0 100%;
+    background-repeat:no-repeat;
+    background-size:0% 2px;
+    transition:background-size .35s ease;
+  }
+  .brand-underline:hover{background-size:100% 2px;}
+ 
+  /* Menu tabs */
+  .tab-btn{position:relative; transition:color .25s ease;}
+  .tab-btn[data-active="true"]{color:var(--cream);}
+  .tab-btn[data-active="true"]::after{
+    content:"";
+    position:absolute; left:0; right:0; bottom:-10px; height:2px;
+    background:var(--ember);
+    border-radius:2px;
+  }
+  .menu-panel{display:none;}
+  .menu-panel.active{display:grid; animation:fadeUp .5s ease both;}
+  @keyframes fadeUp{
+    from{opacity:0; transform:translateY(12px);}
+    to{opacity:1; transform:translateY(0);}
+  }
+ 
+  .dish-card{
+    border-top:1px solid rgba(243,234,217,0.12);
+    transition:border-color .3s ease, padding-left .3s ease;
+  }
+  .dish-card:hover{border-color:rgba(201,162,39,0.55); padding-left:6px;}
+ 
+  .ticket-price{
+    font-variant-numeric: tabular-nums;
+  }
+ 
+  /* Focus visibility */
+  a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible{
+    outline:2px solid var(--gold);
+    outline-offset:3px;
+  }
+ 
+  /* Reduced motion */
+  @media (prefers-reduced-motion: reduce){
+    .oven-glow, .ember-particle{animation:none !important;}
+    html{scroll-behavior:auto;}
+  }
+ 
+  /* Mobile menu */
+  #mobileMenu{max-height:0; overflow:hidden; transition:max-height .4s ease;}
+  #mobileMenu.open{max-height:400px;}
+ 
+  input::placeholder, textarea::placeholder{color:rgba(243,234,217,0.4);}
+ 
+  /* Numéro de téléphone cliquable */
+  .phone-link{ cursor:pointer; }
+</style>
+</head>
+<body class="text-cream antialiased">
+ 
+<!-- ===================== NAV ===================== -->
+<header class="fixed top-0 left-0 right-0 z-50 backdrop-blur-md bg-charcoal/80 border-b border-cream/10">
+  <div class="max-w-7xl mx-auto px-6 md:px-10 h-20 flex items-center justify-between">
+    <a href="#accueil" class="font-display text-2xl tracking-wide text-cream">Aless<span class="text-ember">i</span>a</a>
+ 
+    <nav class="hidden md:flex items-center gap-9 font-body text-sm tracking-wide text-cream/80">
+      <a href="#accueil" class="brand-underline hover:text-cream">Accueil</a>
+      <a href="#menu" class="brand-underline hover:text-cream">Menu</a>
+      <a href="#avis" class="brand-underline hover:text-cream">Avis</a>
+      <a href="#adresse" class="brand-underline hover:text-cream">Adresse</a>
+      <a href="#livraison" class="brand-underline hover:text-cream">Livraison</a>
+      <a href="#contact" class="brand-underline hover:text-cream">Contact</a>
+      <a href="#reservation" class="brand-underline hover:text-cream">Réservation</a>
+    </nav>
+ 
+    <div class="hidden md:flex items-center gap-3">
+      <button id="cartOpenBtn" aria-label="Ouvrir le panier Click & Collect" class="relative inline-flex items-center gap-2 border border-cream/25 hover:border-gold text-cream text-sm tracking-wide px-5 py-2.5 rounded-full transition-colors">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1"></circle><circle cx="20" cy="21" r="1"></circle><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path></svg>
+        Click &amp; Collect
+        <span id="cartCount" class="hidden absolute -top-2 -right-2 bg-ember text-cream text-[11px] leading-none rounded-full w-5 h-5 flex items-center justify-center font-mono">0</span>
+      </button>
+      <a href="#reservation" class="inline-block bg-ember hover:bg-embersoft text-cream text-sm tracking-wide px-6 py-2.5 rounded-full transition-colors">
+        Réserver une table
+      </a>
+    </div>
+ 
+    <button id="cartOpenBtnMobile" aria-label="Ouvrir le panier Click & Collect" class="md:hidden relative mr-3 text-cream flex items-center gap-1.5">
+      <span class="relative">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1"></circle><circle cx="20" cy="21" r="1"></circle><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path></svg>
+        <span id="cartCountMobile" class="hidden absolute -top-2 -right-2 bg-ember text-cream text-[10px] leading-none rounded-full w-4 h-4 flex items-center justify-center font-mono">0</span>
+      </span>
+      <span class="text-[10px] leading-tight tracking-wide text-cream/80 whitespace-nowrap">Click &amp; Collect</span>
+    </button>
+ 
+    <button id="burger" aria-label="Ouvrir le menu" aria-expanded="false" class="md:hidden text-cream">
+      <svg id="burgerIcon" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <line x1="3" y1="6" x2="21" y2="6"></line>
+        <line x1="3" y1="12" x2="21" y2="12"></line>
+        <line x1="3" y1="18" x2="21" y2="18"></line>
+      </svg>
+    </button>
+  </div>
+ 
+  <div id="mobileMenu" class="md:hidden border-t border-cream/10">
+    <div class="flex flex-col px-6 py-4 gap-4 font-body text-cream/85">
+      <a href="#accueil" class="mobile-link">Accueil</a>
+      <a href="#menu" class="mobile-link">Menu</a>
+      <a href="#avis" class="mobile-link">Avis</a>
+      <a href="#adresse" class="mobile-link">Adresse</a>
+      <a href="#livraison" class="mobile-link">Livraison</a>
+      <a href="#contact" class="mobile-link">Contact</a>
+      <a href="#reservation" class="mobile-link">Réservation</a>
+      <a href="#reservation" class="mt-1 bg-ember text-center text-cream px-6 py-2.5 rounded-full">Réserver une table</a>
+    </div>
+  </div>
+</header>
+ 
+<!-- ===================== HERO ===================== -->
+<section id="accueil" class="relative min-h-screen flex items-center justify-center oven-texture overflow-hidden">
+  <div class="oven-glow top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2"></div>
+ 
+  <!-- floating embers -->
+  <span class="ember-particle w-1.5 h-1.5" style="left:22%; bottom:10%; animation-delay:0s;"></span>
+  <span class="ember-particle w-1 h-1" style="left:68%; bottom:6%; animation-delay:1.8s;"></span>
+  <span class="ember-particle w-2 h-2" style="left:45%; bottom:14%; animation-delay:3.4s;"></span>
+  <span class="ember-particle w-1 h-1" style="left:80%; bottom:20%; animation-delay:5s;"></span>
+ 
+  <div class="relative z-10 text-center px-6 max-w-4xl mt-16">
+    <p class="font-mono text-xs md:text-sm tracking-[0.35em] text-gold uppercase mb-6">Restaurant - Traiteur Pizza Arcueil</p>
+    <h1 class="font-display italic font-medium text-6xl sm:text-7xl md:text-8xl leading-[0.95] mb-6">
+      Aless<span class="text-outline not-italic">i</span>a
+    </h1>
+    <p class="font-body text-cream/75 text-base md:text-lg max-w-2xl mx-auto mb-10 leading-relaxed">
+      Bienvenue chez Alessia - Traiteur Pizza Arcueil ! Venez découvrir notre Restaurant au 31 Avenue Laplace à Arcueil ! Notre restaurant sert une cuisine authentique : nous cuisinons des plats maison élaborés à partir de produits frais ! Afin de faciliter votre venue, n'hésitez pas à réserver en ligne. Vous pouvez également consultez notre carte en ligne et passez votre commande dès maintenant : en Click and Collect et en livraison.
+    </p>
+    <div class="flex flex-col sm:flex-row gap-4 justify-center">
+      <a href="#menu" class="bg-cream text-charcoal px-8 py-3.5 rounded-full font-body font-medium tracking-wide hover:bg-gold transition-colors">
+        Découvrir la carte
+      </a>
+      <a href="#reservation" class="border border-cream/40 px-8 py-3.5 rounded-full font-body tracking-wide hover:border-ember hover:text-embersoft transition-colors">
+        Réserver une table
+      </a>
+    </div>
+  </div>
+ 
+  <a href="#menu" aria-label="Défiler vers le menu" class="absolute bottom-8 left-1/2 -translate-x-1/2 z-10 text-cream/50 hover:text-cream transition-colors">
+    <svg width="22" height="34" viewBox="0 0 22 24" fill="none">
+      <rect x="1" y="1" width="20" height="32" rx="10" stroke="currentColor" stroke-width="1.5"/>
+      <circle cx="11" cy="10" r="2.5" fill="currentColor"/>
+    </svg>
+  </a>
+</section>
+ 
+<!-- ===================== MENU ===================== -->
+<section id="menu" class="bg-charcoal2 py-24 md:py-32 px-6">
+  <div class="max-w-5xl mx-auto">
+    <div class="text-center mb-14">
+      <p class="font-mono text-xs tracking-[0.35em] text-gold uppercase mb-4">La carte</p>
+      <h2 class="font-display text-4xl md:text-5xl font-medium">Chaque pizza a son histoire</h2>
+    </div>
+ 
+    <!-- Tabs -->
+    <div class="flex flex-wrap items-center justify-center gap-6 md:gap-12 mb-14 border-b border-cream/10 pb-4">
+      <button class="tab-btn font-body tracking-wide text-cream/50 text-sm md:text-base" data-tab="pizzas" data-active="true" onclick="switchTab('pizzas')">Pizzas</button>
+      <button class="tab-btn font-body tracking-wide text-cream/50 text-sm md:text-base" data-tab="plats" data-active="false" onclick="switchTab('plats')">Plats</button>
+      <button class="tab-btn font-body tracking-wide text-cream/50 text-sm md:text-base" data-tab="boissons" data-active="false" onclick="switchTab('boissons')">Boissons</button>
+      <button class="tab-btn font-body tracking-wide text-cream/50 text-sm md:text-base" data-tab="desserts" data-active="false" onclick="switchTab('desserts')">Desserts</button>
+    </div>
+ 
+    <!-- PIZZAS -->
+    <div id="panel-pizzas" class="menu-panel active grid-cols-1 md:grid-cols-2 gap-x-12 gap-y-2">
+      <div class="dish-card py-5 flex justify-between gap-4">
+        <div><h3 class="font-display text-xl mb-1">Alessia</h3><p class="text-cream/55 text-sm">Sauce tomate, burattina crémeuse, jambon de parme, tomate cerise, basilic frais, olive, roquette</p></div>
+        <span class="font-mono ticket-price text-gold whitespace-nowrap">16.90€</span>
+      </div>
+      <div class="dish-card py-5 flex justify-between gap-4">
+        <div><h3 class="font-display text-xl mb-1">Prosciutto e mozza</h3><p class="text-cream/55 text-sm">Sauce tomate, mozzarella, jambon de parme, parmesan, roquette</p></div>
+        <span class="font-mono ticket-price text-gold whitespace-nowrap">14.90€</span>
+      </div>
+      <div class="dish-card py-5 flex justify-between gap-4">
+        <div><h3 class="font-display text-xl mb-1">Diavola</h3><p class="text-cream/55 text-sm">Sauce tomate, mozzarella, spianata piquante (salami)</p></div>
+        <span class="font-mono ticket-price text-gold whitespace-nowrap">14.90€</span>
+      </div>
+      <div class="dish-card py-5 flex justify-between gap-4">
+        <div><h3 class="font-display text-xl mb-1">4 formaggi</h3><p class="text-cream/55 text-sm">Sauce tomate, mozzarella, chèvre, gorgonzola, parmesan, roquette</p></div>
+        <span class="font-mono ticket-price text-gold whitespace-nowrap">14.90€</span>
+      </div>
+      <div class="dish-card py-5 flex justify-between gap-4">
+        <div><h3 class="font-display text-xl mb-1">Tartufoso</h3><p class="text-cream/55 text-sm">Crème fraîche, mozzarella, crème de truffe noire, champignons</p></div>
+        <span class="font-mono ticket-price text-gold whitespace-nowrap">16.90€</span>
+      </div>
+      <div class="dish-card py-5 flex justify-between gap-4">
+        <div><h3 class="font-display text-xl mb-1">Capra e miele</h3><p class="text-cream/55 text-sm">Crème fraîche, mozzarella, chèvre, miel, noix</p></div>
+        <span class="font-mono ticket-price text-gold whitespace-nowrap">14.90€</span>
+      </div>
+      <div class="dish-card py-5 flex justify-between gap-4">
+        <div><h3 class="font-display text-xl mb-1">4 stagioni</h3><p class="text-cream/55 text-sm">Sauce tomate, mozzarella, aubergines, courgettes, jambon, champignons, artichauts, roquette</p></div>
+        <span class="font-mono ticket-price text-gold whitespace-nowrap">14.90€</span>
+      </div>
+      <div class="dish-card py-5 flex justify-between gap-4">
+        <div><h3 class="font-display text-xl mb-1">Bresaola</h3><p class="text-cream/55 text-sm">Sauce tomate, mozzarella, bresaola, copeaux de parmesan, roquette</p></div>
+        <span class="font-mono ticket-price text-gold whitespace-nowrap">13.90€</span>
+      </div>
+      <div class="dish-card py-5 flex justify-between gap-4">
+        <div><h3 class="font-display text-xl mb-1">Margherita</h3><p class="text-cream/55 text-sm">Pomodoro, mozzarella et basilic</p></div>
+        <span class="font-mono ticket-price text-gold whitespace-nowrap">10.90€</span>
+      </div>
+      <div class="dish-card py-5 flex justify-between gap-4">
+        <div><h3 class="font-display text-xl mb-1">Orientale</h3><p class="text-cream/55 text-sm">Sauce tomate, mozzarella, poivron frais, merguez, œuf</p></div>
+        <span class="font-mono ticket-price text-gold whitespace-nowrap">13.90€</span>
+      </div>
+      <div class="dish-card py-5 flex justify-between gap-4">
+        <div><h3 class="font-display text-xl mb-1">Capricciosa</h3><p class="text-cream/55 text-sm">Sauce tomate, mozzarella, jambon, olives noires, champignons, cœur d'artichauts</p></div>
+        <span class="font-mono ticket-price text-gold whitespace-nowrap">15.90€</span>
+      </div>
+      <div class="dish-card py-5 flex justify-between gap-4">
+        <div><h3 class="font-display text-xl mb-1">Calzone</h3><p class="text-cream/55 text-sm">Pomodoro, mozzarella, jambon blanc, œuf</p></div>
+        <span class="font-mono ticket-price text-gold whitespace-nowrap">12.90€</span>
+      </div>
+      <div class="dish-card py-5 flex justify-between gap-4">
+        <div><h3 class="font-display text-xl mb-1">Vegetariana</h3><p class="text-cream/55 text-sm">Sauce tomate, mozzarella, aubergines, courgettes, poivrons, artichauts, champignons, roquette</p></div>
+        <span class="font-mono ticket-price text-gold whitespace-nowrap">14.90€</span>
+      </div>
+      <div class="dish-card py-5 flex justify-between gap-4">
+        <div><h3 class="font-display text-xl mb-1">Napoli</h3><p class="text-cream/55 text-sm">Pomodoro, mozzarella, anchois, câpres</p></div>
+        <span class="font-mono ticket-price text-gold whitespace-nowrap">13.90€</span>
+      </div>
+      <div class="dish-card py-5 flex justify-between gap-4">
+        <div><h3 class="font-display text-xl mb-1">Tonnatta</h3><p class="text-cream/55 text-sm">Sauce tomate, mozzarella, thon, oignons rouges, câpres, œuf</p></div>
+        <span class="font-mono ticket-price text-gold whitespace-nowrap">13.90€</span>
+      </div>
+      <div class="dish-card py-5 flex justify-between gap-4">
+        <div><h3 class="font-display text-xl mb-1">Regina</h3><p class="text-cream/55 text-sm">Sauce tomate, mozzarella, jambon blanc, champignons frais</p></div>
+        <span class="font-mono ticket-price text-gold whitespace-nowrap">13.90€</span>
+      </div>
+    </div>
+ 
+    <!-- PLATS -->
+    <div id="panel-plats" class="menu-panel grid-cols-1 md:grid-cols-2 gap-x-12 gap-y-2">
+      <div class="dish-card py-5 flex justify-between gap-4">
+        <div><h3 class="font-display text-xl mb-1">Rigatoni crème de truffe</h3><p class="text-cream/55 text-sm">Une sauce onctueuse à la crème de truffe noire, un pur délice</p></div>
+        <span class="font-mono ticket-price text-gold whitespace-nowrap">13.90€</span>
+      </div>
+      <div class="dish-card py-5 flex justify-between gap-4">
+        <div><h3 class="font-display text-xl mb-1">Spaghettis bolognaise</h3><p class="text-cream/55 text-sm">La traditionnelle et savoureuse sauce bolognaise mijotée longuement</p></div>
+        <span class="font-mono ticket-price text-gold whitespace-nowrap">13.90€</span>
+      </div>
+      <div class="dish-card py-5 flex justify-between gap-4">
+        <div><h3 class="font-display text-xl mb-1">Fusilli Pesto et Burrata</h3><p class="text-cream/55 text-sm">Un pesto de basilic frais fait maison, accompagné d'une onctueuse burrata des Pouilles</p></div>
+        <span class="font-mono ticket-price text-gold whitespace-nowrap">13.90€</span>
+      </div>
+      <div class="dish-card py-5 flex justify-between gap-4">
+        <div><h3 class="font-display text-xl mb-1">Spaghettis carbonara</h3><p class="text-cream/55 text-sm">L'authentique recette italienne avec guanciale, pecorino, œuf et poivre noir</p></div>
+        <span class="font-mono ticket-price text-gold whitespace-nowrap">13.90€</span>
+      </div>
+      <div class="dish-card py-5 flex justify-between gap-4">
+        <div><h3 class="font-display text-xl mb-1">Linguine Champignons Poulet</h3><p class="text-cream/55 text-sm">Sauce crème aux champignons frais et tendres morceaux de poulet mariné</p></div>
+        <span class="font-mono ticket-price text-gold whitespace-nowrap">13.90€</span>
+      </div>
+      <div class="dish-card py-5 flex justify-between gap-4">
+        <div><h3 class="font-display text-xl mb-1">Escalope Milanaise et Pennes</h3><p class="text-cream/55 text-sm">Fine escalope panée et dorée, servie avec des pennes à la sauce tomate pimentée</p></div>
+        <span class="font-mono ticket-price text-gold whitespace-nowrap">13.90€</span>
+      </div>
+    </div>
+ 
+    <!-- BOISSONS -->
+    <div id="panel-boissons" class="menu-panel grid-cols-1 md:grid-cols-2 gap-x-12 gap-y-2">
+      <div class="dish-card py-5 flex justify-between gap-4">
+        <div><h3 class="font-display text-xl mb-1">San Pellegrino</h3><p class="text-cream/55 text-sm">50 cl.</p></div>
+        <span class="font-mono ticket-price text-gold whitespace-nowrap">3.00€</span>
+      </div>
+      <div class="dish-card py-5 flex justify-between gap-4">
+        <div><h3 class="font-display text-xl mb-1">Limonade italienne</h3><p class="text-cream/55 text-sm">&nbsp;</p></div>
+        <span class="font-mono ticket-price text-gold whitespace-nowrap">4.00€</span>
+      </div>
+      <div class="dish-card py-5 flex justify-between gap-4">
+        <div><h3 class="font-display text-xl mb-1">Coca-Cola zéro</h3><p class="text-cream/55 text-sm">33 cl.</p></div>
+        <span class="font-mono ticket-price text-gold whitespace-nowrap">3.00€</span>
+      </div>
+    </div>
+ 
+    <!-- DESSERTS -->
+    <div id="panel-desserts" class="menu-panel grid-cols-1 md:grid-cols-2 gap-x-12 gap-y-2">
+      <div class="dish-card py-5 flex justify-between gap-4">
+        <div><h3 class="font-display text-xl mb-1">Tiramisu maison</h3><p class="text-cream/55 text-sm">&nbsp;</p></div>
+        <span class="font-mono ticket-price text-gold whitespace-nowrap">5.50€</span>
+      </div>
+      <div class="dish-card py-5 flex justify-between gap-4">
+        <div><h3 class="font-display text-xl mb-1">Panna cotta frutti di bosco</h3><p class="text-cream/55 text-sm">Servi avec sauce fruits rouges</p></div>
+        <span class="font-mono ticket-price text-gold whitespace-nowrap">5.50€</span>
+      </div>
+      <div class="dish-card py-5 flex justify-between gap-4">
+        <div><h3 class="font-display text-xl mb-1">Cannoli chocolat</h3><p class="text-cream/55 text-sm">&nbsp;</p></div>
+        <span class="font-mono ticket-price text-gold whitespace-nowrap">2.50€</span>
+      </div>
+      <div class="dish-card py-5 flex justify-between gap-4">
+        <div><h3 class="font-display text-xl mb-1">Torta della nonna</h3><p class="text-cream/55 text-sm">Crème citron, crème pâtissière</p></div>
+        <span class="font-mono ticket-price text-gold whitespace-nowrap">5.50€</span>
+      </div>
+    </div>
+  </div>
+</section>
+ 
+<!-- ===================== AVIS ===================== -->
+<section id="avis" class="bg-charcoal2 py-24 md:py-32 px-6">
+  <div class="max-w-5xl mx-auto">
+    <div class="text-center mb-14">
+      <p class="font-mono text-xs tracking-[0.35em] text-gold uppercase mb-4">Avis clients</p>
+      <div class="flex items-center justify-center gap-2 mb-4">
+        <span class="text-gold text-2xl tracking-widest" aria-hidden="true">★★★★★</span>
+        <span class="font-mono text-cream/70 text-sm">4.6 / 5 sur 47 avis Google</span>
+      </div>
+      <h2 class="font-display text-4xl md:text-5xl font-medium leading-tight">Ils parlent de notre restaurant Alessia mieux que nous</h2>
+      <p class="text-cream/60 max-w-2xl mx-auto mt-6 leading-relaxed">
+        Chez Alessia, nous prenons à cœur de vous offrir une expérience culinaire authentique et mémorable.
+        Voici ce que certains de nos clients ont partagé à propos de leur visite au restaurant situé au
+        31 Avenue Laplace à Arcueil :
+      </p>
+    </div>
+ 
+    <div class="grid md:grid-cols-3 gap-6">
+      <div class="bg-charcoal border border-cream/10 rounded-2xl p-7 flex flex-col">
+        <span class="text-gold text-lg tracking-widest mb-4" aria-hidden="true">★★★★★</span>
+        <p class="text-cream/70 text-sm leading-relaxed mb-6 flex-1">
+          La meilleure pizzeria à Arcueil ! 🍕✨ Un véritable délice ! Les pizzas sont délicieuses, préparées avec des
+          produits frais et faits maison. L'accueil est toujours chaleureux, et l'ambiance est super conviviale.
+          Je recommande vivement ! 😋👍
+        </p>
+        <p class="font-display text-lg">Victor U.</p>
+      </div>
+ 
+      <div class="bg-charcoal border border-cream/10 rounded-2xl p-7 flex flex-col">
+        <span class="text-gold text-lg tracking-widest mb-4" aria-hidden="true">★★★★★</span>
+        <p class="text-cream/70 text-sm leading-relaxed mb-6 flex-1">
+          Génial génial génial ! Je ne prends jamais le temps d'écrire des avis mais c'était une super expérience !
+          Le cuisinier est adorable ! Et surtout la nourriture est délicieuse ! Tout est fait maison et les ingrédients
+          ont tellement bon goût ! J'ai mangé beaucoup de pâtes à la truffe dans ma vie mais celles-là m'ont
+          particulièrement marqué ! Je ne peux que recommander cette adresse !
+        </p>
+        <p class="font-display text-lg">Ines</p>
+      </div>
+ 
+      <div class="bg-charcoal border border-cream/10 rounded-2xl p-7 flex flex-col">
+        <span class="text-gold text-lg tracking-widest mb-4" aria-hidden="true">★★★★★</span>
+        <p class="text-cream/70 text-sm leading-relaxed mb-6 flex-1">
+          Bonjour, on a beaucoup de chance à Arcueil d'avoir une aussi bonne pizzeria !
+        </p>
+        <p class="font-display text-lg">Axel Philippe</p>
+      </div>
+    </div>
+ 
+    <div class="text-center mt-12">
+      <a href="https://www.google.com/search?client=opera&hs=lmT&sca_esv=3dd1c5d9088397af&sxsrf=APpeQnvTbu6x1dzKWxENbQYkip4zO3BUsw:1783344548764&q=Restaurant+Italien+Alessia+-+Traiteur+Pizza+Arcueil+Avis&rflfq=1&num=20&stick=H4sIAAAAAAAAAONgkxIxNLUws7Q0tDQxtbS0NDY2MjExt9jAyPiK0SIotbgksbQoMa9EwbMkMSczNU_BMSe1uDgzUUFXIaQoMbMktbRIISCzqipRwbEouTQ1M0fBsSyzeBEr2VoBVWvlDpEAAAA&rldimm=15869919459993324478&tbm=lcl&hl=en-FR&sa=X&ved=2ahUKEwiDgd2SlL6VAxVSNvsDHWupFM8Q9fQKegQIMxAG&biw=1866&bih=993&dpr=1#lkt=LocalPoiReviews"
+         target="_blank" rel="noopener noreferrer"
+         class="inline-block border border-cream/30 hover:border-ember hover:text-embersoft transition-colors px-8 py-3.5 rounded-full font-body tracking-wide">
+        Plus d'avis
+      </a>
+    </div>
+  </div>
+</section>
+<section id="reservation" class="oven-texture py-24 md:py-32 px-6 relative overflow-hidden">
+  <div class="max-w-2xl mx-auto relative z-10">
+    <div class="text-center mb-12">
+      <p class="font-mono text-xs tracking-[0.35em] text-gold uppercase mb-4">Réservation</p>
+      <h2 class="font-display text-4xl md:text-5xl font-medium">Votre table vous attend</h2>
+    </div>
+ 
+    <form id="resForm" class="bg-charcoal2/80 border border-cream/10 rounded-2xl p-8 md:p-10 backdrop-blur-sm">
+      <div class="grid sm:grid-cols-2 gap-5 mb-5">
+        <div>
+          <label for="name" class="block text-xs tracking-wide text-cream/50 mb-2">Nom complet</label>
+          <input required id="name" type="text" placeholder="Alessia Romano" class="w-full bg-charcoal border border-cream/15 rounded-lg px-4 py-3 text-cream focus:border-ember outline-none transition-colors">
+        </div>
+        <div>
+          <label for="phone" class="block text-xs tracking-wide text-cream/50 mb-2">Téléphone</label>
+          <input id="phone" type="tel" placeholder="06 12 34 56 78" class="w-full bg-charcoal border border-cream/15 rounded-lg px-4 py-3 text-cream focus:border-ember outline-none transition-colors">
+        </div>
+      </div>
+ 
+      <div class="mb-5">
+        <label for="email" class="block text-xs tracking-wide text-cream/50 mb-2">Email (optionnel)</label>
+        <input id="email" type="email" placeholder="vous@exemple.com" class="w-full bg-charcoal border border-cream/15 rounded-lg px-4 py-3 text-cream focus:border-ember outline-none transition-colors">
+        <p class="text-cream/40 text-xs mt-2">Renseignez un numéro pour recevoir un SMS de confirmation, ou une adresse email si vous préférez un email.</p>
+      </div>
+ 
+      <div class="grid sm:grid-cols-3 gap-5 mb-5">
+        <div>
+          <label for="date" class="block text-xs tracking-wide text-cream/50 mb-2">Date</label>
+          <input required id="date" type="date" class="w-full bg-charcoal border border-cream/15 rounded-lg px-4 py-3 text-cream focus:border-ember outline-none transition-colors">
+        </div>
+        <div>
+          <label for="time" class="block text-xs tracking-wide text-cream/50 mb-2">Heure</label>
+          <input required id="time" type="time" class="w-full bg-charcoal border border-cream/15 rounded-lg px-4 py-3 text-cream focus:border-ember outline-none transition-colors">
+        </div>
+        <div>
+          <label for="guests" class="block text-xs tracking-wide text-cream/50 mb-2">Convives</label>
+          <select id="guests" class="w-full bg-charcoal border border-cream/15 rounded-lg px-4 py-3 text-cream focus:border-ember outline-none transition-colors">
+            <option>1</option><option>2</option><option selected>2</option><option>3</option><option>4</option><option>5</option><option>6+</option>
+          </select>
+        </div>
+      </div>
+ 
+      <div class="mb-7">
+        <label for="message" class="block text-xs tracking-wide text-cream/50 mb-2">Message (allergies, occasion...)</label>
+        <textarea id="message" rows="3" placeholder="Anniversaire, allergie au gluten..." class="w-full bg-charcoal border border-cream/15 rounded-lg px-4 py-3 text-cream focus:border-ember outline-none transition-colors resize-none"></textarea>
+      </div>
+ 
+      <button type="submit" class="w-full bg-ember hover:bg-embersoft transition-colors text-cream font-medium tracking-wide py-3.5 rounded-lg">
+        Confirmer la réservation
+      </button>
+ 
+      <p id="confirmMsg" class="hidden mt-4 text-center text-gold font-mono text-sm"></p>
+    </form>
+  </div>
+</section>
+ 
+<!-- ===================== ADRESSE ===================== -->
+<section id="adresse" class="bg-charcoal2 py-24 md:py-32 px-6">
+  <div class="max-w-5xl mx-auto">
+    <div class="text-center mb-12">
+      <p class="font-mono text-xs tracking-[0.35em] text-gold uppercase mb-4">Nous trouver</p>
+      <h2 class="font-display text-4xl md:text-5xl font-medium mb-4">Venez nous rendre visite</h2>
+      <p class="text-cream/60">31 Avenue Laplace, 94110 Arcueil</p>
+    </div>
+ 
+    <div class="rounded-2xl overflow-hidden border border-cream/10">
+      <iframe
+        title="Carte Google Maps - Alessia, 31 Avenue Laplace, 94110 Arcueil"
+        src="https://www.google.com/maps?q=31+Avenue+Laplace,+94110+Arcueil&output=embed"
+        width="100%" height="420" style="border:0; filter:grayscale(0.2) contrast(1.05);"
+        loading="lazy" referrerpolicy="no-referrer-when-downgrade">
+      </iframe>
+    </div>
+ 
+    <div class="text-center mt-8">
+      <a href="https://www.google.com/maps/search/?api=1&query=31+Avenue+Laplace+94110+Arcueil"
+         target="_blank" rel="noopener noreferrer"
+         class="inline-block bg-ember hover:bg-embersoft transition-colors text-cream px-8 py-3.5 rounded-full font-body tracking-wide">
+        Ouvrir dans Google Maps
+      </a>
+    </div>
+  </div>
+</section>
+ 
+<!-- ===================== LIVRAISON ===================== -->
+<section id="livraison" class="bg-charcoal2 py-12 px-6 border-t border-cream/10">
+  <div class="max-w-3xl mx-auto text-center">
+    <a href="https://enjoy.komdab.net/restaurant-italien-alessia-traiteur-pizza-arcueil-31-av-laplace-whitelabel-website-order"
+       target="_blank" rel="noopener noreferrer"
+       class="group inline-flex flex-col sm:flex-row items-center gap-3 sm:gap-4 text-cream/75 hover:text-cream transition-colors">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-gold shrink-0">
+        <rect x="1" y="3" width="15" height="13"></rect>
+        <polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon>
+        <circle cx="5.5" cy="18.5" r="2.5"></circle>
+        <circle cx="18.5" cy="18.5" r="2.5"></circle>
+      </svg>
+      <span class="font-body leading-relaxed">
+        Chez Alessia, nous livrons partout dans Arcueil : même prix qu'au restaurant et sans frais de service
+        <span class="brand-underline font-medium text-cream">— commander en livraison</span>
+      </span>
+    </a>
+  </div>
+</section>
+ 
+<!-- ===================== CONTACT ===================== -->
+<section id="contact" class="oven-texture py-24 md:py-32 px-6 relative overflow-hidden">
+  <div class="max-w-2xl mx-auto text-center relative z-10">
+    <p class="font-mono text-xs tracking-[0.35em] text-gold uppercase mb-4">Nous contacter</p>
+    <h2 class="font-display text-4xl md:text-5xl font-medium mb-6">Une question, une envie ?</h2>
+    <p class="text-cream/65 leading-relaxed mb-10">
+      Votre Restaurant Alessia est à l'écoute de toutes vos demandes ! Renseignements, demandes spécifiques,
+      privatisation, service traiteur, n'hésitez pas à nous envoyer votre message et nous reviendrons très vite
+      vers vous !
+    </p>
+    <a href="tel:+33146745414" class="phone-link inline-flex items-center gap-3 bg-ember hover:bg-embersoft transition-colors text-cream px-8 py-4 rounded-full font-body text-lg tracking-wide" aria-label="Appeler le restaurant Alessia au 01 46 74 54 14">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.362 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.338 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/>
+      </svg>
+      +33 1 46 74 54 14
+    </a>
+  </div>
+</section>
+<!-- ===================== FOOTER ===================== -->
+<footer class="bg-charcoal border-t border-cream/10 py-16 px-6">
+  <div class="max-w-6xl mx-auto grid md:grid-cols-3 gap-10 md:gap-6">
+    <div class="flex flex-col items-center md:items-start text-center md:text-left gap-4">
+      <span class="font-display text-2xl">Aless<span class="text-ember">i</span>a</span>
+      <p class="text-cream/40 text-sm">36 avenue Laplace, 94110 Arcueil</p>
+      <a href="tel:+33146745414" class="phone-link text-cream/40 text-sm hover:text-cream transition-colors" aria-label="Appeler le restaurant Alessia au 01 46 74 54 14">01 46 74 54 14</a>
+      <div class="flex gap-5 text-cream/50 text-sm">
+        <a href="https://www.instagram.com/Alessia_ristorante/" target="_blank" rel="noopener noreferrer" class="hover:text-cream transition-colors" aria-label="Instagram">Instagram</a>
+        <a href="https://www.google.com/maps/search/?api=1&query=31+Avenue+Laplace+94110+Arcueil" target="_blank" rel="noopener noreferrer" class="hover:text-cream transition-colors" aria-label="Itinéraire Google Maps">Itinéraire</a>
+      </div>
+    </div>
+ 
+    <div class="md:col-span-2">
+      <p class="font-mono text-xs tracking-[0.3em] text-gold uppercase mb-4 text-center md:text-left">Horaires d'ouverture</p>
+      <div class="grid grid-cols-2 sm:grid-cols-3 gap-x-6 gap-y-3 text-sm">
+        <div class="flex justify-between border-b border-cream/10 pb-2"><span class="text-cream/70">Lundi</span><span class="font-mono text-cream/40 text-right">12h–14h30 · 18h30–21h30</span></div>
+        <div class="flex justify-between border-b border-cream/10 pb-2"><span class="text-cream/70">Mardi</span><span class="font-mono text-cream/40 text-right">12h–14h30 · 18h30–21h30</span></div>
+        <div class="flex justify-between border-b border-cream/10 pb-2"><span class="text-cream/70">Mercredi</span><span class="font-mono text-cream/40 text-right">12h–14h30 · 18h30–21h30</span></div>
+        <div class="flex justify-between border-b border-cream/10 pb-2"><span class="text-cream/70">Jeudi</span><span class="font-mono text-cream/40 text-right">12h–14h30 · 18h30–21h30</span></div>
+        <div class="flex justify-between border-b border-cream/10 pb-2"><span class="text-cream/70">Vendredi</span><span class="font-mono text-cream/40 text-right">12h–15h · 18h–21h30</span></div>
+        <div class="flex justify-between border-b border-cream/10 pb-2"><span class="text-cream/70">Samedi</span><span class="font-mono text-cream/40 text-right">12h–15h · 18h–21h30</span></div>
+        <div class="flex justify-between border-b border-cream/10 pb-2"><span class="text-cream/70">Dimanche</span><span class="font-mono text-embersoft text-right">Fermé</span></div>
+      </div>
+    </div>
+  </div>
+  <p class="text-center text-cream/25 text-xs mt-10">© 2026 Alessia Pizzeria. Tous droits réservés.</p>
+</footer>
+ 
+<!-- ===================== CLICK & COLLECT : PANIER (DRAWER) ===================== -->
+<div id="cartOverlay" class="hidden fixed inset-0 bg-black/60 z-[60]" onclick="closeCart()"></div>
+<aside id="cartDrawer" class="fixed top-0 right-0 h-full w-full sm:w-[420px] bg-charcoal2 border-l border-cream/10 z-[70] translate-x-full transition-transform duration-300 flex flex-col">
+  <div class="flex items-center justify-between px-6 py-5 border-b border-cream/10">
+    <h3 class="font-display text-2xl">Votre panier</h3>
+    <button aria-label="Fermer le panier" onclick="closeCart()" class="text-cream/60 hover:text-cream">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+    </button>
+  </div>
+ 
+  <div id="cartItemsWrap" class="flex-1 overflow-y-auto px-6 py-5">
+    <p id="cartEmptyMsg" class="text-cream/45 text-sm">Votre panier est vide. Ajoutez des articles depuis la carte pour commencer une commande à emporter.</p>
+    <div id="cartItems" class="flex flex-col gap-4"></div>
+  </div>
+ 
+  <div class="border-t border-cream/10 px-6 py-5">
+    <div class="flex items-center justify-between mb-4">
+      <span class="text-cream/60 text-sm tracking-wide">Total</span>
+      <span id="cartTotal" class="font-mono text-gold text-xl">0.00€</span>
+    </div>
+    <button id="cartCheckoutBtn" onclick="openCheckout()" disabled class="w-full bg-ember hover:bg-embersoft disabled:opacity-40 disabled:cursor-not-allowed transition-colors text-cream font-medium tracking-wide py-3.5 rounded-lg">
+      Choisir un créneau de retrait
+    </button>
+    <p class="text-cream/35 text-xs mt-3 text-center">Retrait au 31 Avenue Laplace, 94110 Arcueil — paiement en ligne sécurisé.</p>
+  </div>
+</aside>
+ 
+<!-- ===================== CLICK & COLLECT : TUNNEL DE COMMANDE (MODAL) ===================== -->
+<div id="checkoutOverlay" class="hidden fixed inset-0 bg-black/70 z-[80] flex items-center justify-center p-4" onclick="if(event.target===this) closeCheckout()">
+  <div class="bg-charcoal2 border border-cream/10 rounded-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
+    <div class="flex items-center justify-between px-7 py-5 border-b border-cream/10 sticky top-0 bg-charcoal2">
+      <h3 class="font-display text-2xl">Finaliser la commande</h3>
+      <button aria-label="Fermer" onclick="closeCheckout()" class="text-cream/60 hover:text-cream">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+      </button>
+    </div>
+ 
+    <form id="checkoutForm" class="px-7 py-6">
+      <div id="checkoutRecap" class="mb-6 border border-cream/10 rounded-xl p-4 text-sm text-cream/70"></div>
+ 
+      <div class="grid sm:grid-cols-2 gap-4 mb-4">
+        <div>
+          <label for="cncName" class="block text-xs tracking-wide text-cream/50 mb-2">Nom complet</label>
+          <input required id="cncName" type="text" placeholder="Alessia Romano" class="w-full bg-charcoal border border-cream/15 rounded-lg px-4 py-3 text-cream focus:border-ember outline-none transition-colors">
+        </div>
+        <div>
+          <label for="cncPhone" class="block text-xs tracking-wide text-cream/50 mb-2">Téléphone</label>
+          <input required id="cncPhone" type="tel" placeholder="06 12 34 56 78" class="w-full bg-charcoal border border-cream/15 rounded-lg px-4 py-3 text-cream focus:border-ember outline-none transition-colors">
+        </div>
+      </div>
+ 
+      <div class="mb-4">
+        <label for="cncEmail" class="block text-xs tracking-wide text-cream/50 mb-2">Email</label>
+        <input required id="cncEmail" type="email" placeholder="vous@exemple.com" class="w-full bg-charcoal border border-cream/15 rounded-lg px-4 py-3 text-cream focus:border-ember outline-none transition-colors">
+        <p class="text-cream/40 text-xs mt-2">Votre reçu de paiement et la confirmation de commande y seront envoyés.</p>
+      </div>
+ 
+      <div class="grid sm:grid-cols-2 gap-4 mb-4">
+        <div>
+          <label for="cncDate" class="block text-xs tracking-wide text-cream/50 mb-2">Jour de retrait</label>
+          <select required id="cncDate" onchange="renderPickupSlots()" class="w-full bg-charcoal border border-cream/15 rounded-lg px-4 py-3 text-cream focus:border-ember outline-none transition-colors"></select>
+        </div>
+        <div>
+          <label for="cncSlot" class="block text-xs tracking-wide text-cream/50 mb-2">Créneau de retrait</label>
+          <select required id="cncSlot" class="w-full bg-charcoal border border-cream/15 rounded-lg px-4 py-3 text-cream focus:border-ember outline-none transition-colors"></select>
+        </div>
+      </div>
+ 
+      <div class="mb-6">
+        <label for="cncNote" class="block text-xs tracking-wide text-cream/50 mb-2">Note pour le restaurant (allergies, sans gluten...)</label>
+        <textarea id="cncNote" rows="2" placeholder="Allergie aux fruits à coque..." class="w-full bg-charcoal border border-cream/15 rounded-lg px-4 py-3 text-cream focus:border-ember outline-none transition-colors resize-none"></textarea>
+      </div>
+ 
+      <button type="submit" id="cncPayBtn" class="w-full bg-ember hover:bg-embersoft transition-colors text-cream font-medium tracking-wide py-3.5 rounded-lg flex items-center justify-center gap-2">
+        <span id="cncPayLabel">Payer et commander</span>
+      </button>
+      <p id="cncErrorMsg" class="hidden mt-4 text-center text-embersoft font-mono text-sm"></p>
+      <p class="text-cream/35 text-xs mt-4 text-center">Paiement carte bancaire sécurisé par Stripe. Vous serez redirigé(e) vers la page de paiement.</p>
+    </form>
+  </div>
+</div>
+ 
+<!-- Bouton flottant mobile pour rouvrir le panier -->
+<button id="cartFab" onclick="openCart()" class="hidden fixed bottom-5 right-5 z-40 bg-ember hover:bg-embersoft text-cream rounded-full shadow-lg shadow-black/40 px-5 py-3.5 items-center gap-2 font-body text-sm tracking-wide">
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1"></circle><circle cx="20" cy="21" r="1"></circle><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path></svg>
+  <span id="cartFabLabel">Panier (0)</span>
+</button>
+ 
+<script>
+  // Mobile menu toggle
+  const burger = document.getElementById('burger');
+  const mobileMenu = document.getElementById('mobileMenu');
+  burger.addEventListener('click', () => {
+    const isOpen = mobileMenu.classList.toggle('open');
+    burger.setAttribute('aria-expanded', isOpen);
+  });
+  document.querySelectorAll('#mobileMenu a').forEach(a => {
+    a.addEventListener('click', () => mobileMenu.classList.remove('open'));
+  });
+ 
+  // Menu tabs
+  function switchTab(tab){
+    document.querySelectorAll('.menu-panel').forEach(p => p.classList.remove('active'));
+    document.getElementById('panel-' + tab).classList.add('active');
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.dataset.active = (btn.dataset.tab === tab).toString();
+    });
+  }
+ 
+  // ===== EmailJS config =====
+  // Remplacez ces 3 valeurs par celles de votre compte EmailJS (dashboard.emailjs.com)
+  const EMAILJS_PUBLIC_KEY  = 'zsLZowmwChmkoeMZB';
+  const EMAILJS_SERVICE_ID  = 'testweb';
+  const EMAILJS_TEMPLATE_ID = 'template_6ixed54';
+ 
+  if (window.emailjs && EMAILJS_PUBLIC_KEY !== 'VOTRE_PUBLIC_KEY') {
+    emailjs.init({ publicKey: EMAILJS_PUBLIC_KEY });
+  }
+ 
+  // Reservation form
+  const form = document.getElementById('resForm');
+  const confirmMsg = document.getElementById('confirmMsg');
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const name = document.getElementById('name').value.trim();
+    const phone = document.getElementById('phone').value.trim();
+    const email = document.getElementById('email').value.trim();
+    const date = document.getElementById('date').value;
+    const time = document.getElementById('time').value;
+    const guests = document.getElementById('guests').value;
+    const message = document.getElementById('message').value.trim();
+ 
+    if (!phone && !email) {
+      confirmMsg.textContent = 'Merci de renseigner un numéro de téléphone ou une adresse email pour recevoir votre confirmation.';
+      confirmMsg.classList.remove('hidden', 'text-gold');
+      confirmMsg.classList.add('text-embersoft');
+      return;
+    }
+ 
+    const canal = phone ? `un SMS au ${phone}` : `un email à ${email}`;
+    confirmMsg.classList.remove('text-embersoft');
+    confirmMsg.classList.add('text-gold');
+    confirmMsg.textContent = `Merci ${name || ''} — table pour ${guests} confirmée le ${date || '...'} à ${time || '...'}. Vous recevrez ${canal}.`;
+    confirmMsg.classList.remove('hidden');
+ 
+    // Envoi automatique de l'email via EmailJS si un email a été fourni
+    if (email && window.emailjs && EMAILJS_PUBLIC_KEY !== 'VOTRE_PUBLIC_KEY') {
+      emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, {
+        from_name: name,
+        from_email: email,
+        phone: phone || 'Non renseigné',
+        date: date,
+        time: time,
+        guests: guests,
+        message: message || 'Aucun message'
+      }).catch((err) => {
+        console.error('Erreur EmailJS :', err);
+      });
+    }
+ 
+    form.reset();
+  });
+</script>
+ 
+<!-- ===================== CLICK & COLLECT : LOGIQUE PANIER + STRIPE ===================== -->
+<script>
+(function(){
+  // ---- Config à adapter ----
+  // URL de la fonction serveur qui crée la session de paiement Stripe.
+  // À déployer via Vercel/Netlify (voir /api/create-checkout-session.js fourni séparément).
+  const CREATE_CHECKOUT_SESSION_URL = 'https://VOTRE-DOMAINE.exemple/api/create-checkout-session';
+ 
+  // Délai minimum avant retrait (en minutes) si le client commande le jour même
+  const MIN_LEAD_MINUTES = 25;
+  // Pas entre chaque créneau proposé (en minutes)
+  const SLOT_STEP_MINUTES = 15;
+  // Nombre de jours à proposer dans le sélecteur de date
+  const DAYS_AHEAD = 6;
+ 
+  // Horaires d'ouverture par jour de semaine (0 = dimanche ... 6 = samedi)
+  // Chaque service est [heureDebut, heureFin] au format "HH:MM"
+  const OPENING_HOURS = {
+    0: [], // Dimanche : fermé
+    1: [["12:00","14:30"], ["18:30","21:30"]],
+    2: [["12:00","14:30"], ["18:30","21:30"]],
+    3: [["12:00","14:30"], ["18:30","21:30"]],
+    4: [["12:00","14:30"], ["18:30","21:30"]],
+    5: [["12:00","15:00"], ["18:00","21:30"]],
+    6: [["12:00","15:00"], ["18:00","21:30"]],
+  };
+ 
+  const DAY_NAMES = ['Dimanche','Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi'];
+ 
+  // ---- État du panier ----
+  // cart: { key -> { name, price, qty } }
+  let cart = {};
+ 
+  function money(n){ return n.toFixed(2).replace('.', ',') + '€'; }
+ 
+  function cartCount(){
+    return Object.values(cart).reduce((s,i)=>s+i.qty, 0);
+  }
+  function cartTotal(){
+    return Object.values(cart).reduce((s,i)=>s+i.qty*i.price, 0);
+  }
+ 
+  function updateCartBadges(){
+    const n = cartCount();
+    [document.getElementById('cartCount'), document.getElementById('cartCountMobile')].forEach(el=>{
+      if(!el) return;
+      el.textContent = n;
+      el.classList.toggle('hidden', n === 0);
+    });
+    const fab = document.getElementById('cartFab');
+    const fabLabel = document.getElementById('cartFabLabel');
+    if (n > 0) {
+      fab.classList.remove('hidden'); fab.classList.add('flex');
+      fabLabel.textContent = `Panier (${n})`;
+    } else {
+      fab.classList.add('hidden'); fab.classList.remove('flex');
+    }
+  }
+ 
+  function renderCart(){
+    const wrap = document.getElementById('cartItems');
+    const emptyMsg = document.getElementById('cartEmptyMsg');
+    const items = Object.entries(cart);
+    wrap.innerHTML = '';
+    emptyMsg.classList.toggle('hidden', items.length > 0);
+ 
+    items.forEach(([key, item])=>{
+      const row = document.createElement('div');
+      row.className = 'flex items-start justify-between gap-3 border-b border-cream/10 pb-4';
+      row.innerHTML = `
+        <div class="flex-1">
+          <p class="font-display text-base">${item.name}</p>
+          <p class="font-mono text-gold text-sm mt-1">${money(item.price)}</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button aria-label="Retirer un ${item.name}" class="w-7 h-7 rounded-full border border-cream/20 hover:border-gold text-cream/80 flex items-center justify-center" data-action="dec" data-key="${key}">–</button>
+          <span class="font-mono w-5 text-center">${item.qty}</span>
+          <button aria-label="Ajouter un ${item.name}" class="w-7 h-7 rounded-full border border-cream/20 hover:border-gold text-cream/80 flex items-center justify-center" data-action="inc" data-key="${key}">+</button>
+        </div>`;
+      wrap.appendChild(row);
+    });
+ 
+    wrap.querySelectorAll('button[data-action]').forEach(btn=>{
+      btn.addEventListener('click', ()=>{
+        const key = btn.dataset.key;
+        if (btn.dataset.action === 'inc') cart[key].qty += 1;
+        if (btn.dataset.action === 'dec') {
+          cart[key].qty -= 1;
+          if (cart[key].qty <= 0) delete cart[key];
+        }
+        persistAndRender();
+      });
+    });
+ 
+    document.getElementById('cartTotal').textContent = money(cartTotal());
+    document.getElementById('cartCheckoutBtn').disabled = items.length === 0;
+    updateCartBadges();
+  }
+ 
+  function persistAndRender(){
+    renderCart();
+  }
+ 
+  window.addToCart = function(name, price, btnEl){
+    const key = name.toLowerCase().replace(/[^a-z0-9]+/g,'-');
+    if (!cart[key]) cart[key] = { name, price, qty: 0 };
+    cart[key].qty += 1;
+    persistAndRender();
+    if (btnEl){
+      const original = btnEl.textContent;
+      btnEl.textContent = 'Ajouté ✓';
+      btnEl.disabled = true;
+      setTimeout(()=>{ btnEl.textContent = original; btnEl.disabled = false; }, 900);
+    }
+    openCart();
+  };
+ 
+  // ---- Injection des boutons "Ajouter" sur chaque plat de la carte ----
+  function enhanceDishCards(){
+    document.querySelectorAll('#menu .dish-card').forEach(card=>{
+      if (card.querySelector('[data-add-btn]')) return; // déjà fait
+      const nameEl = card.querySelector('h3');
+      const priceEl = card.querySelector('.ticket-price');
+      if (!nameEl || !priceEl) return;
+      const name = nameEl.textContent.trim();
+      const price = parseFloat(priceEl.textContent.replace(',', '.').replace('€','').trim());
+      if (isNaN(price)) return;
+ 
+      const priceCol = priceEl.parentElement;
+      priceCol.classList.add('flex', 'flex-col', 'items-end', 'gap-2');
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.dataset.addBtn = '1';
+      btn.className = 'text-xs font-body tracking-wide border border-cream/25 hover:border-ember hover:text-embersoft transition-colors px-3 py-1.5 rounded-full whitespace-nowrap';
+      btn.textContent = 'Ajouter +';
+      btn.addEventListener('click', ()=> addToCart(name, price, btn));
+      priceCol.appendChild(btn);
+    });
+  }
+ 
+  // ---- Ouverture / fermeture panier ----
+  window.openCart = function(){
+    document.getElementById('cartOverlay').classList.remove('hidden');
+    document.getElementById('cartDrawer').classList.remove('translate-x-full');
+  };
+  window.closeCart = function(){
+    document.getElementById('cartOverlay').classList.add('hidden');
+    document.getElementById('cartDrawer').classList.add('translate-x-full');
+  };
+ 
+  document.getElementById('cartOpenBtn').addEventListener('click', openCart);
+  document.getElementById('cartOpenBtnMobile').addEventListener('click', openCart);
+ 
+  // ---- Créneaux de retrait ----
+  function pad(n){ return n.toString().padStart(2,'0'); }
+  function toMinutes(hhmm){
+    const [h,m] = hhmm.split(':').map(Number);
+    return h*60+m;
+  }
+  function minutesToHHMM(mins){
+    return pad(Math.floor(mins/60)) + 'h' + pad(mins%60);
+  }
+ 
+  function buildDateOptions(){
+    const select = document.getElementById('cncDate');
+    select.innerHTML = '';
+    const now = new Date();
+    let added = 0;
+    for (let i=0; i<=DAYS_AHEAD && added < DAYS_AHEAD+1; i++){
+      const d = new Date(now);
+      d.setDate(d.getDate()+i);
+      const dow = d.getDay();
+      if (!OPENING_HOURS[dow] || OPENING_HOURS[dow].length === 0) continue; // fermé ce jour
+      const iso = d.toISOString().slice(0,10);
+      const label = (i===0 ? "Aujourd'hui — " : (i===1 ? "Demain — " : "")) + DAY_NAMES[dow] + ' ' + d.getDate() + '/' + (d.getMonth()+1);
+      const opt = document.createElement('option');
+      opt.value = iso;
+      opt.textContent = label;
+      select.appendChild(opt);
+      added++;
+    }
+  }
+ 
+  function renderPickupSlots(){
+    const dateSelect = document.getElementById('cncDate');
+    const slotSelect = document.getElementById('cncSlot');
+    slotSelect.innerHTML = '';
+    if (!dateSelect.value) return;
+ 
+    const selectedDate = new Date(dateSelect.value + 'T00:00:00');
+    const dow = selectedDate.getDay();
+    const services = OPENING_HOURS[dow] || [];
+    const now = new Date();
+    const isToday = dateSelect.value === now.toISOString().slice(0,10);
+    const nowMinutes = now.getHours()*60 + now.getMinutes() + MIN_LEAD_MINUTES;
+ 
+    let slots = [];
+    services.forEach(([start,end])=>{
+      let t = toMinutes(start);
+      const endM = toMinutes(end);
+      while (t <= endM){
+        if (!isToday || t >= nowMinutes) slots.push(t);
+        t += SLOT_STEP_MINUTES;
+      }
+    });
+ 
+    if (slots.length === 0){
+      const opt = document.createElement('option');
+      opt.value = '';
+      opt.textContent = 'Aucun créneau disponible ce jour, choisissez une autre date';
+      slotSelect.appendChild(opt);
+      return;
+    }
+ 
+    slots.forEach(m=>{
+      const opt = document.createElement('option');
+      opt.value = minutesToHHMM(m).replace('h',':');
+      opt.textContent = minutesToHHMM(m);
+      slotSelect.appendChild(opt);
+    });
+  }
+  window.renderPickupSlots = renderPickupSlots;
+ 
+  // ---- Modal de commande ----
+  window.openCheckout = function(){
+    if (cartCount() === 0) return;
+    closeCart();
+    buildDateOptions();
+    renderPickupSlots();
+    renderCheckoutRecap();
+    document.getElementById('checkoutOverlay').classList.remove('hidden');
+    document.getElementById('checkoutOverlay').classList.add('flex');
+  };
+  window.closeCheckout = function(){
+    document.getElementById('checkoutOverlay').classList.add('hidden');
+    document.getElementById('checkoutOverlay').classList.remove('flex');
+  };
+ 
+  function renderCheckoutRecap(){
+    const recap = document.getElementById('checkoutRecap');
+    const items = Object.values(cart);
+    recap.innerHTML = items.map(i => `<div class="flex justify-between py-1"><span>${i.qty} × ${i.name}</span><span class="font-mono text-gold">${money(i.qty*i.price)}</span></div>`).join('')
+      + `<div class="flex justify-between pt-3 mt-2 border-t border-cream/10 font-medium text-cream"><span>Total à payer</span><span class="font-mono text-gold">${money(cartTotal())}</span></div>`;
+  }
+ 
+  // ---- Soumission : création de la session Stripe côté serveur ----
+  const checkoutForm = document.getElementById('checkoutForm');
+  const cncErrorMsg = document.getElementById('cncErrorMsg');
+  const cncPayBtn = document.getElementById('cncPayBtn');
+  const cncPayLabel = document.getElementById('cncPayLabel');
+ 
+  checkoutForm.addEventListener('submit', async (e)=>{
+    e.preventDefault();
+    cncErrorMsg.classList.add('hidden');
+ 
+    const slot = document.getElementById('cncSlot').value;
+    if (!slot){
+      cncErrorMsg.textContent = "Merci de choisir un créneau de retrait valide.";
+      cncErrorMsg.classList.remove('hidden');
+      return;
+    }
+ 
+    const payload = {
+      items: Object.values(cart).map(i => ({ name: i.name, unit_price: i.price, quantity: i.qty })),
+      customer: {
+        name: document.getElementById('cncName').value.trim(),
+        phone: document.getElementById('cncPhone').value.trim(),
+        email: document.getElementById('cncEmail').value.trim(),
+      },
+      pickup: {
+        date: document.getElementById('cncDate').value,
+        time: slot,
+      },
+      note: document.getElementById('cncNote').value.trim(),
+    };
+ 
+    cncPayBtn.disabled = true;
+    cncPayLabel.textContent = 'Redirection vers le paiement...';
+ 
+    try {
+      const res = await fetch(CREATE_CHECKOUT_SESSION_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      if (!res.ok) throw new Error('server-error');
+      const data = await res.json();
+      if (!data.url) throw new Error('no-url');
+      window.location.href = data.url; // Redirection vers Stripe Checkout
+    } catch (err){
+      console.error('Erreur création session Stripe :', err);
+      cncErrorMsg.textContent = "Une erreur est survenue. Merci de réessayer, ou de nous appeler au 01 46 74 54 14.";
+      cncErrorMsg.classList.remove('hidden');
+      cncPayBtn.disabled = false;
+      cncPayLabel.textContent = 'Payer et commander';
+    }
+  });
+ 
+  // ---- Retour depuis Stripe (succès / annulation) ----
+  function handleReturnFromStripe(){
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('cnc') === 'success'){
+      cart = {};
+      renderCart();
+      alert("Merci pour votre commande ! Vous recevrez un email de confirmation avec votre créneau de retrait. À très vite chez Alessia !");
+    } else if (params.get('cnc') === 'cancel'){
+      openCart();
+    }
+  }
+ 
+  document.addEventListener('DOMContentLoaded', ()=>{
+    enhanceDishCards();
+    renderCart();
+    handleReturnFromStripe();
+  });
+  // Au cas où ce script se charge après le DOM déjà prêt
+  if (document.readyState !== 'loading'){
+    enhanceDishCards();
+    renderCart();
+    handleReturnFromStripe();
+  }
+ 
+  // Ré-appliquer les boutons "Ajouter" à chaque changement d'onglet du menu (les panneaux existent déjà dans le DOM, donc un seul passage suffit, mais on sécurise si du contenu est ajouté dynamiquement plus tard)
+  document.querySelectorAll('.tab-btn').forEach(btn=> btn.addEventListener('click', enhanceDishCards));
+})();
+</script>
+ 
+</body>
+</html>
